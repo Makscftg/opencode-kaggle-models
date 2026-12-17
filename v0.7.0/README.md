@@ -2,6 +2,10 @@
 
 **Файл:** [`opencode-kaggle-models.v0.7.0.ipynb`](opencode-kaggle-models.v0.7.0.ipynb)
 
+## Бюджет Model Proxy
+
+В ячейке 2 задаются `MODEL_CONTEXT_LIMIT = 120000` и `MODEL_OUTPUT_LIMIT = 8196`. Прокси резервирует квоту по `max_output_tokens`. Перед задачей GitHub выводятся расходы сессии и резерв на вывод (в долларах при заданном тарифе `MODEL_PRICES_USD_PER_MTOK`, иначе в токенах). Ввод оплачивается отдельно. При `quota_error=True` уменьшите лимит вывода и пересоберите конфиг, смените модель или дождитесь сброса квоты.
+
 ## Что нового: навык работы с GitHub issues
 
 Скилл OpenCode `github-issues` учит модель полному циклу работы с репозиторием:
