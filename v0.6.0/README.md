@@ -1,7 +1,6 @@
 # OpenCode × Kaggle Model Proxy — v0.6.0
 
-**Файл:** [`opencode-kaggle-models.v0.6.0.ipynb`](opencode-kaggle-models.v0.6.0.ipynb) ·
-лог проверочного прогона: [`e2e_run_v0.6.0.log`](e2e_run_v0.6.0.log)
+**Файл:** [`opencode-kaggle-models.v0.6.0.ipynb`](opencode-kaggle-models.v0.6.0.ipynb)
 
 ## Что нового: учёт токенов и стоимости
 
@@ -78,4 +77,4 @@ preflight помечаются как `preflight`.
 Вся сессия вместе с preflight: 12 запросов, 48 263 токена, **$0.1393**.
 
 Остальное (исправление astra через Responses API, запуск, настройки) не менялось — см.
-[README v0.5.0](../v0.5.0/README.md) и [README v0.4.0](../v0.4.0/README.md).
+[README v0.4.0](../v0.4.0/README.md).

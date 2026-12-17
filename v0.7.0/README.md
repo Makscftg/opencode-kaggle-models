@@ -1,8 +1,6 @@
 # OpenCode × Kaggle Model Proxy — v0.7.0
 
-**Файл:** [`opencode-kaggle-models.v0.7.0.ipynb`](opencode-kaggle-models.v0.7.0.ipynb) ·
-скилл: [`skills/github-issues/`](skills/github-issues/) ·
-логи проверки: [`e2e_issue_claude.log`](e2e_issue_claude.log), [`e2e_issue_astra.log`](e2e_issue_astra.log)
+**Файл:** [`opencode-kaggle-models.v0.7.0.ipynb`](opencode-kaggle-models.v0.7.0.ipynb)
 
 ## Что нового: навык работы с GitHub issues
 
@@ -70,4 +68,4 @@ issues → отдельная ветка issue-N-<slug> → исправлени
 Повторный прогон с astra после этого прошёл без лишних шагов.
 
 Учёт токенов (v0.6.0), Responses API для astra (v0.5.0) и остальное не менялись. См.
-[v0.6.0](../v0.6.0/README.md), [v0.5.0](../v0.5.0/README.md), [v0.4.0](../v0.4.0/README.md).
+[v0.6.0](../v0.6.0/README.md), [v0.4.0](../v0.4.0/README.md).
