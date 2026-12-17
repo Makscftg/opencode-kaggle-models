@@ -1,0 +1,73 @@
+# OpenCode × Kaggle Model Proxy — v0.7.0
+
+**Файл:** [`opencode-kaggle-models.v0.7.0.ipynb`](opencode-kaggle-models.v0.7.0.ipynb) ·
+скилл: [`skills/github-issues/`](skills/github-issues/) ·
+логи проверки: [`e2e_issue_claude.log`](e2e_issue_claude.log), [`e2e_issue_astra.log`](e2e_issue_astra.log)
+
+## Что нового: навык работы с GitHub issues
+
+Скилл OpenCode `github-issues` учит модель полному циклу работы с репозиторием:
+
+```text
+issues → отдельная ветка issue-N-<slug> → исправление и проверка → коммит "Fix #N: …"
+       → push → pull request (Closes #N) → комментарий в issue с результатом и ссылкой на PR
+```
+
+Если задачу решить не удалось, PR не создаётся: агент пишет в issue, что проверил и что
+выяснил.
+
+### Из чего состоит
+
+| Файл | Роль |
+| --- | --- |
+| `skills/github-issues/SKILL.md` | Инструкция для модели: порядок работы, шаблоны PR и комментария, запреты (не коммитить в main, без merge/force-push, не трогать токен) |
+| `skills/github-issues/scripts/gh_issues.py` | Клиент GitHub на чистом REST API (gh CLI не нужен): `list`, `show N`, `branch N`, `push`, `pr N`, `comment N`, `prs` |
+| Раздел 12 ноутбука | Установка скилла в `~/.config/opencode/skills/`, токен из Kaggle Secrets, `clone_repo`, `run_issue_task` |
+
+Файлы скилла встроены в ячейку ноутбука, поэтому ноутбук самодостаточен. Скилл можно
+вызвать и из своей задачи (раздел 11), написав в промпте `@github-issues`.
+
+### Как запустить
+
+1. Создайте fine-grained токен GitHub с доступом к нужному репозиторию:
+   *Contents*, *Pull requests*, *Issues* — **Read and write**.
+2. В Kaggle: **Add-ons → Secrets → `GITHUB_TOKEN`**, включите секрет для ноутбука.
+3. В разделе 12 задайте `GITHUB_REPO = "owner/name"`, при желании `GITHUB_ISSUE = 12`
+   и `ISSUE_MODEL`, затем поставьте `RUN_ISSUES = True`.
+4. Первый прогон оставьте с `GITHUB_DRY_RUN = True`: push, PR и комментарии только
+   печатаются. Если всё устраивает, поставьте `False`.
+
+Из кода: `run_issue_task("owner/name", issue=12, model="openai/gpt-6.3-astra")`.
+Без `issue` агент пройдёт по открытым issues (до `limit=3`), по одной ветке и одному PR
+на каждую задачу.
+
+### Безопасность токена
+
+- Токен читается из env или Kaggle Secrets и записывается в
+  `~/.config/opencode/github_token` (права 600). В окружение агента он не попадает
+  (`SCRUB_AGENT_ENV`): агент получает только путь к файлу.
+- `push` передаёт токен временным HTTP-заголовком (`GIT_CONFIG_*`). Он не сохраняется
+  ни в URL remote, ни в `.git/config`.
+- Скрипт и скилл запрещают печатать токен. В проверочных прогонах токена нет ни в логах,
+  ни в `bridge_activity.log`, ни в git config.
+- Это защита от случайной утечки, а не изоляция: агент работает под тем же пользователем.
+  Выдавайте токен только на нужный репозиторий.
+
+## Проверка (реальный Model Proxy + мок GitHub API + локальный bare-репозиторий)
+
+Задача: issue #1 «add() returns wrong result» (`add` вычитает вместо сложения).
+
+| Модель | Шаги агента | Ветка | PR | Комментарий | Токены / $ |
+| --- | --- | --- | --- | --- | --- |
+| claude-opus-5-5 | skill → show/prs → branch → правка → проверка → commit → push → pr → comment | `issue-1-add-returns-wrong-result` | ✓ (`Closes #1`, причина / изменения / проверка) | ✓ со ссылкой на PR | 124.6k / $0.30 |
+| gpt-6.3-astra | skill → list → prs → show → branch → patch → проверка → commit → push → pr → comment | `issue-1-add-returns-wrong-result` | ✓ | ✓ со ссылкой на PR | 72.6k / $0.31 |
+
+В коммите только `calc.py`. По итогам прогона с Claude исправлено:
+- `branch` больше не блокируется неотслеживаемыми файлами;
+- `clone_repo` добавляет служебные файлы ноутбука (`bridge_activity.log`, `opencode_output.txt`,
+  `__pycache__/`) в `.git/info/exclude`.
+
+Повторный прогон с astra после этого прошёл без лишних шагов.
+
+Учёт токенов (v0.6.0), Responses API для astra (v0.5.0) и остальное не менялись. См.
+[v0.6.0](../v0.6.0/README.md), [v0.5.0](../v0.5.0/README.md), [v0.4.0](../v0.4.0/README.md).
