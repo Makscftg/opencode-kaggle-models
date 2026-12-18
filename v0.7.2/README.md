@@ -14,6 +14,12 @@ python3 "$GH" comment 8 --body-file report.md
 ```
 Фильтр выбирает даты создания строго позже указанной. PATCH заменяет описание целиком: сохраните Closes #8. В отчёт включите html_url из JSON.
 
+### Команда `create`
+Если для решения задачи нужно завести issue (и у токена есть Issues: write):
+`python3 "$GH" create --title "..." --body-file /tmp/issue.md [--priority p2] [--label X] [--dry-run]`.
+Повтор с похожим заголовком вернёт `duplicate` и ссылку на существующую issue; при отказе доступа — `ok: false`.
+Секреты в заголовке/теле запрещены.
+
 # OpenCode × Kaggle Model Proxy — v0.7.2
 
 **Файл:** [`opencode-kaggle-models.v0.7.2.ipynb`](opencode-kaggle-models.v0.7.2.ipynb)
@@ -39,7 +45,7 @@ issues → отдельная ветка issue-N-<slug> → исправлени
 | Файл | Роль |
 | --- | --- |
 | `skills/github-issues/SKILL.md` | Инструкция для модели: порядок работы, шаблоны PR и комментария, запреты (не коммитить в main, без merge/force-push, не трогать токен) |
-| `skills/github-issues/scripts/gh_issues.py` | Клиент GitHub на чистом REST API (gh CLI не нужен): `list`, `show N`, `branch N`, `push`, `pr N`, `comment N`, `prs` |
+| `skills/github-issues/scripts/gh_issues.py` | Клиент GitHub на чистом REST API (gh CLI не нужен): `create`, `list`, `show N`, `comments N`, `branch N`, `push`, `pr N`, `pr-update N`, `comment N`, `prs` |
 | Раздел 12 ноутбука | Установка скилла в `~/.config/opencode/skills/`, токен из Kaggle Secrets, `clone_repo`, `run_issue_task` |
 
 Файлы скилла встроены в ячейку ноутбука, поэтому ноутбук самодостаточен. Скилл можно
