@@ -19,6 +19,7 @@ python3 "$GH" comment 8 --body-file report.md
 ### Команда `create`
 Если для решения задачи нужно завести issue (и у токена есть Issues: write):
 `python3 "$GH" create --title "..." --body-file /tmp/issue.md [--priority p2] [--label X] [--dry-run]`.
+По умолчанию лейблы не добавляются. `--label`/`--priority` указывайте, только если такой лейбл есть в репозитории: скрипт сверяется с `GET /labels`, отсутствующие не отправляет и сообщает о них в `warnings` (в sandbox `Makscftg/card1000` лейбла `priority:p2` нет).
 Повтор с похожим заголовком вернёт `duplicate` и ссылку на существующую issue. Похожие закрытые issue тоже учитываются: вернётся `ok: false` и `closed_duplicates` со ссылками, новая issue не создаётся (создать всё же — `--allow-closed-duplicate`). При отказе доступа — `ok: false`.
 В `GITHUB_DRY_RUN=1` команды `pr`, `comment`, `pr-update` печатают `[dry-run] ...` без URL — ничего не создано.
 Секреты в заголовке/теле запрещены.
@@ -118,6 +119,17 @@ GITHUB_DRY_RUN=0 python3 "$GH" --repo Makscftg/card1000 create --title 'create v
 {"duplicate":true,"number":2,"ok":true,"url":"https://github.com/Makscftg/card1000/issues/2"}
 ```
 [Тестовая задача](https://github.com/Makscftg/card1000/issues/2) закрыта через `api` скрипта (PATCH → `closed`). Для повторной проверки используйте уникальный заголовок: поиск дублей учитывает только открытые задачи.
+
+### Лейблы в create (issue #14)
+
+Сам GitHub при несуществующем лейбле **не** отвечает 422: при push-доступе он молча создаёт лейбл ([card1000#3](https://github.com/Makscftg/card1000/issues/3) получила `priority:p2`, лейбл потом удалён). Поэтому скрипт отправляет только существующие лейблы:
+```bash
+GITHUB_DRY_RUN=0 python3 "$GH" --repo Makscftg/card1000 create --title "safe labels smoke 1797604506" --body "..." --priority p2 --label bug
+```
+```json
+{"ok": true, "number": 4, "url": "https://github.com/Makscftg/card1000/issues/4", "labels": ["bug"], "warnings": ["лейблы не найдены в Makscftg/card1000 и не добавлены: priority:p2"]}
+```
+Без флагов: `{"ok": true, "number": 5, ..., "labels": []}`. Тестовые #3–#5 закрыты. Замечание: повтор через ~1 с не нашёл #4 как дубль — список issue в GitHub обновляется с задержкой, поэтому сразу после create дубль может не определиться.
 
 ### Остальные проверки
 
