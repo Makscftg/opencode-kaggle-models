@@ -1,0 +1,122 @@
+# v0.7.2 — повторное ревью
+
+После list и prs агент читает show с датами всех комментариев. При свежих замечаниях он возвращается в ветку PR, проверяет исправления и пушит в неё. Без новых замечаний открытый PR пропускается.
+
+Пример для issue 8 и PR 9 (`GH` — путь к gh_issues.py):
+```bash
+python3 "$GH" show 8
+python3 "$GH" comments 8 --since 2026-01-01T00:00:00Z
+git checkout issue-8-github-issues-create-issue
+# После проверки и коммита:
+python3 "$GH" push
+python3 "$GH" pr-update 9 --body-file pr.md
+python3 "$GH" comment 8 --body-file report.md
+```
+Фильтр выбирает даты создания строго позже указанной. PATCH заменяет описание целиком: сохраните Closes #8. В отчёт включите html_url из JSON.
+
+### Команда `create`
+Если для решения задачи нужно завести issue (и у токена есть Issues: write):
+`python3 "$GH" create --title "..." --body-file /tmp/issue.md [--priority p2] [--label X] [--dry-run]`.
+Повтор с похожим заголовком вернёт `duplicate` и ссылку на существующую issue; при отказе доступа — `ok: false`.
+Секреты в заголовке/теле запрещены.
+
+# OpenCode × Kaggle Model Proxy — v0.7.2
+
+**Файл:** [`opencode-kaggle-models.v0.7.2.ipynb`](opencode-kaggle-models.v0.7.2.ipynb)
+
+## Бюджет Model Proxy
+
+В ячейке 2 задаются `MODEL_CONTEXT_LIMIT = 120000` и `MODEL_OUTPUT_LIMIT = 8196`. Прокси резервирует квоту по `max_output_tokens`. Перед задачей GitHub выводятся расходы сессии и резерв на вывод (в долларах при заданном тарифе `MODEL_PRICES_USD_PER_MTOK`, иначе в токенах). Ввод оплачивается отдельно. При `quota_error=True` уменьшите лимит вывода и пересоберите конфиг, смените модель или дождитесь сброса квоты.
+
+## Что нового: навык работы с GitHub issues
+
+Скилл OpenCode `github-issues` учит модель полному циклу работы с репозиторием:
+
+```text
+issues → отдельная ветка issue-N-<slug> → исправление и проверка → коммит "Fix #N: …"
+       → push → pull request (Closes #N) → комментарий в issue с результатом и ссылкой на PR
+```
+
+Если задачу решить не удалось, PR не создаётся: агент пишет в issue, что проверил и что
+выяснил.
+
+### Из чего состоит
+
+| Файл | Роль |
+| --- | --- |
+| `skills/github-issues/SKILL.md` | Инструкция для модели: порядок работы, шаблоны PR и комментария, запреты (не коммитить в main, без merge/force-push, не трогать токен) |
+| `skills/github-issues/scripts/gh_issues.py` | Клиент GitHub на чистом REST API (gh CLI не нужен): `create`, `list`, `show N`, `comments N`, `branch N`, `push`, `pr N`, `pr-update N`, `comment N`, `prs` |
+| Раздел 12 ноутбука | Установка скилла в `~/.config/opencode/skills/`, токен из Kaggle Secrets, `clone_repo`, `run_issue_task` |
+
+Файлы скилла встроены в ячейку ноутбука, поэтому ноутбук самодостаточен. Скилл можно
+вызвать и из своей задачи (раздел 11), написав в промпте `@github-issues`.
+
+### Как запустить
+
+1. Создайте fine-grained токен GitHub с доступом к нужному репозиторию:
+   *Contents*, *Pull requests*, *Issues* — **Read and write**.
+2. В Kaggle: **Add-ons → Secrets → `GITHUB_TOKEN`**, включите секрет для ноутбука.
+3. В разделе 12 задайте `GITHUB_REPO = "owner/name"`, при желании `GITHUB_ISSUE = 12`
+   и `ISSUE_MODEL`, затем поставьте `RUN_ISSUES = True`.
+4. Первый прогон оставьте с `GITHUB_DRY_RUN = True`: push, PR и комментарии только
+   печатаются. Если всё устраивает, поставьте `False`.
+5. Если задача требует работы в отдельном тестовом репозитории (интеграционный прогон),
+   задайте `GITHUB_SANDBOX_REPO = "owner/sandbox"`. Значение печатается при установке
+   скилла, передаётся агенту через окружение и добавляется в промпт. `None` (по умолчанию) —
+   агент работает с `GITHUB_REPO`; если issue требует другой репозиторий, а он не задан,
+   агент не создаёт ветку и PR, а просит в issue точный `owner/repo`.
+
+Из кода: `run_issue_task("owner/name", issue=12, model="openai/gpt-6.3-astra")`.
+Без `issue` агент пройдёт по открытым issues (до `limit=3`), по одной ветке и одному PR
+на каждую задачу.
+
+### Бесплатная модель OpenCode (`USE_FREE_MODEL`)
+
+В среде Kaggle без ключа Console доступны модели провайдера `opencode` (`opencode/...-free`).
+Их можно использовать для задач по issues, не расходуя квоту Model Proxy.
+
+| Настройка (раздел 12) | По умолчанию | Смысл |
+| --- | --- | --- |
+| `USE_FREE_MODEL` | `False` | `True` — агент работает на free-модели вместо `ISSUE_MODEL` |
+| `FREE_MODEL` | `"opencode/hy4-flash-free"` | основная free-модель |
+| `FREE_MODEL_FALLBACKS` | deepseek-v4.1-flash-free, mimo-v2.6-flash-free, … | запасные ID |
+
+- При `False` поведение прежнее: модель из `MODELS_TO_TEST`/`ISSUE_MODEL`, провайдер `kaggle`.
+- При `True` модель не добавляется в конфиг провайдера `kaggle`, ref `opencode/<id>` передаётся
+  как есть. Перед задачей доступность проверяется заново через `opencode --standalone models`:
+  берётся первая доступная из `[FREE_MODEL, *FREE_MODEL_FALLBACKS]`, выбор печатается. Если
+  ни одна не доступна — ошибка до клонирования и запуска агента, в GitHub ничего не пишется.
+- Ограничения: запросы идут мимо локального бриджа и не попадают в `USAGE_LEDGER` (нет учёта
+  токенов и стоимости); у бесплатных моделей дневные лимиты; автоматического переключения
+  на free-модель при `quota_error` нет — флаг ставится вручную.
+
+### Безопасность токена
+
+- Токен читается из env или Kaggle Secrets и записывается в
+  `~/.config/opencode/github_token` (права 600). В окружение агента он не попадает
+  (`SCRUB_AGENT_ENV`): агент получает только путь к файлу.
+- `push` передаёт токен временным HTTP-заголовком (`GIT_CONFIG_*`). Он не сохраняется
+  ни в URL remote, ни в `.git/config`.
+- Скрипт и скилл запрещают печатать токен. В проверочных прогонах токена нет ни в логах,
+  ни в `bridge_activity.log`, ни в git config.
+- Это защита от случайной утечки, а не изоляция: агент работает под тем же пользователем.
+  Выдавайте токен только на нужный репозиторий.
+
+## Проверка (реальный Model Proxy + мок GitHub API + локальный bare-репозиторий)
+
+Задача: issue #1 «add() returns wrong result» (`add` вычитает вместо сложения).
+
+| Модель | Шаги агента | Ветка | PR | Комментарий | Токены / $ |
+| --- | --- | --- | --- | --- | --- |
+| claude-opus-5-5 | skill → show/prs → branch → правка → проверка → commit → push → pr → comment | `issue-1-add-returns-wrong-result` | ✓ (`Closes #1`, причина / изменения / проверка) | ✓ со ссылкой на PR | 124.6k / $0.30 |
+| gpt-6.3-astra | skill → list → prs → show → branch → patch → проверка → commit → push → pr → comment | `issue-1-add-returns-wrong-result` | ✓ | ✓ со ссылкой на PR | 72.6k / $0.31 |
+
+В коммите только `calc.py`. По итогам прогона с Claude исправлено:
+- `branch` больше не блокируется неотслеживаемыми файлами;
+- `clone_repo` добавляет служебные файлы ноутбука (`bridge_activity.log`, `opencode_output.txt`,
+  `__pycache__/`) в `.git/info/exclude`.
+
+Повторный прогон с astra после этого прошёл без лишних шагов.
+
+Учёт токенов (v0.6.0), Responses API для astra (v0.5.0) и остальное не менялись. См.
+[v0.6.0](../v0.6.0/README.md), [v0.4.0](../v0.4.0/README.md).
