@@ -104,6 +104,21 @@ issues → отдельная ветка issue-N-<slug> → исправлени
 
 ## Проверка (реальный Model Proxy + мок GitHub API + локальный bare-репозиторий)
 
+### Реальная проверка create (v0.7.2)
+
+Без `--priority` скрипт не отправляет `priority:p2`. Дважды выполнено:
+```bash
+GITHUB_DRY_RUN=0 python3 "$GH" --repo Makscftg/card1000 create --title 'create v072 smoke c743b2e1' --body 'Temporary integration check for opencode-kaggle-models #8'
+```
+```jsonl
+{"number":2,"ok":true,"url":"https://github.com/Makscftg/card1000/issues/2"}
+{"duplicate":true,"number":2,"ok":true,"url":"https://github.com/Makscftg/card1000/issues/2"}
+```
+[Тестовая задача](https://github.com/Makscftg/card1000/issues/2) закрыта через `api` скрипта (PATCH → `closed`). Для повторной проверки используйте уникальный заголовок: поиск дублей учитывает только открытые задачи.
+
+### Остальные проверки
+
+
 Задача: issue #1 «add() returns wrong result» (`add` вычитает вместо сложения).
 
 | Модель | Шаги агента | Ветка | PR | Комментарий | Токены / $ |
