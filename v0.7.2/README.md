@@ -174,3 +174,7 @@ dry-run ничего не меняет. Расхождений с моком `te
 
 Учёт токенов (v0.6.0), Responses API для astra (v0.5.0) и остальное не менялись. См.
 [v0.6.0](../v0.6.0/README.md), [v0.4.0](../v0.4.0/README.md).
+
+### Обновление github-issues
+
+Источник истины — ячейка `GITHUB_SKILL_MD` / `GITHUB_SKILL_SCRIPT` ноутбука v0.7.2. Kaggle использует только ноутбук. После правок из корня репозитория обновите копии в `v0.7.2/skills/github-issues/` командой `python3 scripts/extract_skill.py` и запустите `python3 -m unittest discover -s tests`.
