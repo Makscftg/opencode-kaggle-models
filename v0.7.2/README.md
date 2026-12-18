@@ -131,8 +131,32 @@ GITHUB_DRY_RUN=0 python3 "$GH" --repo Makscftg/card1000 create --title "safe lab
 ```
 Без флагов: `{"ok": true, "number": 5, ..., "labels": []}`. Тестовые #3–#5 закрыты. Замечание: повтор через ~1 с не нашёл #4 как дубль — список issue в GitHub обновляется с задержкой, поэтому сразу после create дубль может не определиться.
 
-### Остальные проверки
+### Реальная проверка show, comments --since, pr-update (v0.7.2, issue #13)
 
+Sandbox `Makscftg/card1000`, `GITHUB_DRY_RUN=0`, 2026-12-18. В issue #2 добавлены два тестовых
+комментария ([старый](https://github.com/Makscftg/card1000/issues/2#issuecomment-7843575888),
+[новый](https://github.com/Makscftg/card1000/issues/2#issuecomment-7843578951)), между ними — метка времени.
+```text
+$ python3 "$GH" --repo Makscftg/card1000 show 2
+--- comment by Makscftg at 2026-12-18T14:36:01Z ---
+smoke #13 old 1797604560
+--- comment by Makscftg at 2026-12-18T14:36:07Z ---
+smoke #13 new 1797604560
+$ python3 "$GH" --repo Makscftg/card1000 comments 2 --since 2026-12-18T14:36:04Z
+--- comment by Makscftg at 2026-12-18T14:36:07Z ---
+smoke #13 new 1797604560
+$ python3 "$GH" --repo Makscftg/card1000 pr-update 1 --body-file new.md   # тело: "pr-update smoke #13 1797604576"
+{"html_url": "https://github.com/Makscftg/card1000/pull/1"}
+# GET /repos/Makscftg/card1000/pulls/1 → body == "pr-update smoke #13 1797604576"
+$ GITHUB_DRY_RUN=1 python3 "$GH" --repo Makscftg/card1000 pr-update 1 --body-file orig.md
+[dry-run] PATCH /repos/Makscftg/card1000/pulls/1 ...
+{"dry_run": true, "updated": false}
+# GET → body не изменился; затем реальный pr-update с orig.md → исходное тело (425 символов) восстановлено
+```
+`created_at` выводится, фильтр строгий (старый комментарий отсечён), PATCH заменяет тело целиком,
+dry-run ничего не меняет. Расхождений с моком `test_revision()` нет.
+
+### Остальные проверки (v0.7.0, мок GitHub API)
 
 Задача: issue #1 «add() returns wrong result» (`add` вычитает вместо сложения).
 
