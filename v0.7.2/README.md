@@ -178,3 +178,11 @@ dry-run ничего не меняет. Расхождений с моком `te
 ### Обновление github-issues
 
 Источник истины — ячейка `GITHUB_SKILL_MD` / `GITHUB_SKILL_SCRIPT` ноутбука v0.7.2. Kaggle использует только ноутбук. После правок из корня репозитория обновите копии в `v0.7.2/skills/github-issues/` командой `python3 scripts/extract_skill.py` и запустите `python3 -m unittest discover -s tests`.
+
+## GitHub Codespaces
+
+`python3 $GH codespace create --repo owner/name --ref main` создаёт платную среду.
+Затем `python3 $GH codespace status NAME` показывает состояние,
+`python3 $GH codespace start NAME` ждёт Available до 5 минут.
+После работы обязательно выполните `python3 $GH codespace stop NAME`.
+NAME уникально для аккаунта. `GITHUB_DRY_RUN=1` выводит запросы без обращения к API.

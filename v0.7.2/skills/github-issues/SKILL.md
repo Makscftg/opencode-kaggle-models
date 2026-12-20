@@ -92,3 +92,11 @@ PR (`/tmp/pr_N.md`):
 вернувшийся URL. Дубли ищутся и среди закрытых issue: при `closed_duplicates` новая issue
 не создаётся (`ok: false`) — проверь ссылки; создать всё же можно с `--allow-closed-duplicate`.
 При `ok: false` сообщи об ограничении и продолжи независимые шаги.
+
+## GitHub Codespaces
+
+`python3 $GH codespace create --repo owner/name --ref main` создаёт платную среду.
+Затем `python3 $GH codespace status NAME` показывает состояние,
+`python3 $GH codespace start NAME` ждёт Available до 5 минут.
+После работы обязательно выполните `python3 $GH codespace stop NAME`.
+NAME уникально для аккаунта. `GITHUB_DRY_RUN=1` выводит запросы без обращения к API.
