@@ -8,6 +8,21 @@ GITHUB_SKILL_SCRIPT = SCRIPT.read_text(encoding='utf-8')
 
 
 class SkillTests(unittest.TestCase):
+    def test_codespaces(self):
+        from unittest.mock import Mock, patch
+        client = {'__name__': 'client'}
+        exec(GITHUB_SKILL_SCRIPT, client)
+        api = Mock(side_effect=[dict(name='demo', state=s) for s in
+                   ('Queued', 'Shutdown', 'Starting', 'Available', 'Shutdown')])
+        client.update(api=api, DRY=False)
+        for args in ('create --repo Makscftg/card1000', 'status demo', 'start demo', 'stop demo'):
+            with patch.object(sys, 'argv', ['cli', 'codespace', *args.split()]), patch('time.sleep'):
+                client['main']()
+        base = '/user/codespaces/demo'
+        self.assertEqual([c.args[:2] for c in api.call_args_list], [
+            ('POST', '/repos/Makscftg/card1000/codespaces'), ('GET', base),
+            ('POST', base + '/start'), ('GET', base), ('POST', base + '/stop')])
+
     def test_cli(self):
         help_text = subprocess.check_output([sys.executable, SCRIPT, '--help'], text=True)
         self.assertRegex(help_text, r'\bcreate\b')

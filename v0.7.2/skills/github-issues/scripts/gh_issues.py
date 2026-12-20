@@ -280,6 +280,34 @@ def cmd_prs(a, slug):
               f"{p['title']}  {p['html_url']}")
 
 
+def cmd_codespace(a, slug):
+    import time
+    action = a.action
+    body = None
+    if action == 'create':
+        path = f'/repos/{slug}/codespaces'
+        body = {'ref': a.ref}
+    else:
+        if not a.name.replace('-', '').isalnum():
+            die('Некорректное имя Codespace')
+        base = '/user/codespaces/' + a.name
+        path = base if action == 'status' else base + '/' + action
+    write = action != 'status'
+    method = 'POST' if write else 'GET'
+    if DRY:
+        print('[dry-run]', method, path, body or '')
+        return
+    result = api(method, path, body, write=write)
+    if action == 'start':
+        deadline = time.monotonic() + 300
+        while result.get('state') != 'Available':
+            if result.get('state') in ('Failed', 'Deleted', 'Unavailable') or time.monotonic() >= deadline:
+                die(f'{a.name}: запуск не завершён ({result.get("state")})')
+            time.sleep(5)
+            result = api('GET', base)
+    print(result['name'], result['state'])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -309,7 +337,20 @@ def main():
     s.add_argument('--label', action='append', default=[])
     s.add_argument('--dry-run', action='store_true')
     s.add_argument('--allow-closed-duplicate', action='store_true')
+    cs = sub.add_parser('codespace', help='create/status/start/stop')
+    actions = cs.add_subparsers(dest='action', required=True)
+    for action in ('create', 'status', 'start', 'stop'):
+        parser = actions.add_parser(action)
+        parser.add_argument('--repo', default=argparse.SUPPRESS)
+        if action == 'create':
+            parser.add_argument('--ref', default='main')
+        else:
+            parser.add_argument('name')
     a = ap.parse_args()
+    if a.cmd == 'codespace':
+        if a.action == 'create' and not a.repo:
+            ap.error('codespace create требует --repo')
+        return cmd_codespace(a, a.repo)
     slug = repo_slug(a.repo)
     {"create": cmd_create, "comments": cmd_comments, "pr-update": cmd_update, "list": cmd_list, "show": cmd_show, "branch": cmd_branch, "push": cmd_push,
      "pr": cmd_pr, "comment": cmd_comment, "prs": cmd_prs}[a.cmd](a, slug)
