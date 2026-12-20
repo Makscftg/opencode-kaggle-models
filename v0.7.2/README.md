@@ -186,3 +186,9 @@ dry-run ничего не меняет. Расхождений с моком `te
 `python3 $GH codespace start NAME` ждёт Available до 5 минут.
 После работы обязательно выполните `python3 $GH codespace stop NAME`.
 NAME уникально для аккаунта. `GITHUB_DRY_RUN=1` выводит запросы без обращения к API.
+
+### codespace exec
+
+`python3 $GH codespace exec --repo owner/name NAME -- <команда>` выполняет команду внутри Codespace. REST GitHub не предоставляет такую операцию, поэтому используется файловый мост: в целевом репозитории устанавливаются файлы из `v0.7.2/codespace-exec/` (`devcontainer.json.template` → `.devcontainer/devcontainer.json`, `exec_handler.py` → `.devcontainer/exec_handler.py`). Обработчик запускается из `postCreateCommand`, читает запросы из ветки `codespace-exec` и публикует результат в `codespace-exec-result`. Клиент ждёт ответ `--timeout` секунд (по умолчанию 600), печатает stdout/stderr и возвращает код возврата команды. `GITHUB_DRY_RUN=1` показывает только планируемые запросы.
+
+Владелец дал явное разрешение на автоматическое исполнение произвольных команд и полный доступ к окружению Codespace, включая риск сохранения вывода в истории Git.

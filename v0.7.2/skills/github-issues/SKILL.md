@@ -100,3 +100,13 @@ PR (`/tmp/pr_N.md`):
 `python3 $GH codespace start NAME` ждёт Available до 5 минут.
 После работы обязательно выполните `python3 $GH codespace stop NAME`.
 NAME уникально для аккаунта. `GITHUB_DRY_RUN=1` выводит запросы без обращения к API.
+
+### exec через файловый мост
+
+GitHub REST не умеет выполнять команды в Codespace. Для `codespace exec` в целевом репозитории нужно установить обработчик из `v0.7.2/codespace-exec/`: скопировать `devcontainer.json.template` в `.devcontainer/devcontainer.json`, а `exec_handler.py` — в `.devcontainer/exec_handler.py`. Обработчик стартует из `postCreateCommand` и следит за веткой `codespace-exec`; результат публикует в `codespace-exec-result`.
+
+```bash
+python3 $GH codespace exec --repo owner/name NAME -- node --version
+```
+
+Команда пишет запрос в `.codespace-exec/inbox.json` через Contents API и ждёт результат с таймаутом (`--timeout`, секунды), затем печатает stdout/stderr и возвращает код возврата. Для запуска нужна созданная и запущенная среда; если обработчик не установлен, команда завершится по таймауту с подсказкой.
