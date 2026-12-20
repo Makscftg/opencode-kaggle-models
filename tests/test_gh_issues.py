@@ -23,9 +23,37 @@ class SkillTests(unittest.TestCase):
             ('POST', '/repos/Makscftg/card1000/codespaces'), ('GET', base),
             ('POST', base + '/start'), ('GET', base), ('POST', base + '/stop')])
 
+    def test_codespace_exec_bridge(self):
+        import base64
+        import json
+        import urllib.error
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import Mock, patch
+        client = {'__name__': 'client'}
+        exec(GITHUB_SKILL_SCRIPT, client)
+        result = {'id': 'abc', 'stdout': 'ok\n', 'stderr': '', 'exit_code': 0}
+        api = Mock(side_effect=[
+            urllib.error.HTTPError('https://api.github.com', 404, 'Not Found', {}, None),
+            {},
+            {'content': base64.b64encode(json.dumps(result).encode()).decode()},
+        ])
+        client.update(api=api, DRY=False)
+        with patch('uuid.uuid4') as uid, patch('time.sleep'):
+            uid.return_value.hex = 'abc'
+            with open('/dev/null', 'w') as out, open('/dev/null', 'w') as err:
+                with patch.object(sys, 'argv', ['cli', 'codespace', 'exec',
+                                  '--repo', 'Makscftg/card1000', 'demo',
+                                  '--', 'echo', 'ok']), \
+                     redirect_stdout(out), redirect_stderr(err):
+                    code = client['main']()
+        self.assertEqual(code, 0)
+        self.assertEqual(api.call_args_list[1].args[0], 'PUT')
+        self.assertIn('/contents/.codespace-exec/inbox.json', api.call_args_list[1].args[1])
+
     def test_cli(self):
         help_text = subprocess.check_output([sys.executable, SCRIPT, '--help'], text=True)
         self.assertRegex(help_text, r'\bcreate\b')
+        self.assertRegex(help_text, r'\bcodespace\b')
 
     def test_revision(self):
         import io, json, sys, tempfile

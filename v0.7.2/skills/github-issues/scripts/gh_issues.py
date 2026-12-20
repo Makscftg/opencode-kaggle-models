@@ -15,6 +15,7 @@ GITHUB_DRY_RUN=1 — ничего не пишет в GitHub, только пок
   pr N --title T --body-file F   PR из текущей ветки в базовую, "Closes #N" добавляется сам
   comment N --body-file F        комментарий в issue
   prs [--state open]             список PR
+  codespace create/status/start/stop/exec   управление Codespaces; exec — через файловый мост
 """
 import argparse
 import base64
@@ -308,6 +309,78 @@ def cmd_codespace(a, slug):
     print(result['name'], result['state'])
 
 
+def _contents_path(slug: str, path: str, branch: str) -> str:
+    return f'/repos/{slug}/contents/{path}?ref={branch}'
+
+
+def _get_contents_meta(slug: str, path: str, branch: str):
+    target = _contents_path(slug, path, branch)
+    try:
+        return api('GET', target, propagate=True)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def _put_contents(slug: str, path: str, branch: str, obj: dict, message: str):
+    meta = _get_contents_meta(slug, path, branch)
+    body = {
+        'message': message,
+        'branch': branch,
+        'content': base64.b64encode(
+            json.dumps(obj, ensure_ascii=False).encode()).decode(),
+    }
+    if meta and meta.get('sha'):
+        body['sha'] = meta['sha']
+    return api('PUT', f'/repos/{slug}/contents/{path}', body, write=True)
+
+
+def _read_contents_json(slug: str, path: str, branch: str):
+    meta = _get_contents_meta(slug, path, branch)
+    if not meta or 'content' not in meta:
+        return None
+    return json.loads(base64.b64decode(meta['content']))
+
+
+def cmd_codespace_exec(a, slug: str):
+    """Отправить команду в запущенный Codespace через файловый мост.
+
+    В целевом репозитории должен быть установлен обработчик из
+    v0.7.2/codespace-exec/ (devcontainer.json + exec_handler.py).
+    """
+    import time
+    import uuid
+    cmd = list(a.command)
+    if cmd and cmd[0] == '--':
+        cmd = cmd[1:]
+    if not cmd:
+        die('codespace exec: пустая команда')
+    cmd_text = ' '.join(cmd)
+    request_id = uuid.uuid4().hex
+    inbox = '.codespace-exec/inbox.json'
+    outbox = '.codespace-exec/outbox.json'
+    in_branch = 'codespace-exec'
+    out_branch = 'codespace-exec-result'
+    if DRY:
+        print(f'[dry-run] PUT {inbox}@{in_branch}: {request_id} {cmd_text}')
+        print(f'[dry-run] GET {outbox}@{out_branch} до появления id {request_id}')
+        return 0
+    _put_contents(slug, inbox, in_branch,
+                  {'id': request_id, 'cmd': cmd_text, 'name': a.name},
+                  f'codespace exec {request_id}')
+    deadline = time.monotonic() + a.timeout
+    while time.monotonic() < deadline:
+        result = _read_contents_json(slug, outbox, out_branch)
+        if result and result.get('id') == request_id:
+            sys.stdout.write(result.get('stdout') or '')
+            sys.stderr.write(result.get('stderr') or '')
+            return int(result.get('exit_code', 1))
+        time.sleep(3)
+    die(f'codespace exec {request_id}: результат не получен за {a.timeout} с — '
+        f'проверьте, что обработчик запущен в Codespace')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -337,7 +410,7 @@ def main():
     s.add_argument('--label', action='append', default=[])
     s.add_argument('--dry-run', action='store_true')
     s.add_argument('--allow-closed-duplicate', action='store_true')
-    cs = sub.add_parser('codespace', help='create/status/start/stop')
+    cs = sub.add_parser('codespace', help='create/status/start/stop/exec')
     actions = cs.add_subparsers(dest='action', required=True)
     for action in ('create', 'status', 'start', 'stop'):
         parser = actions.add_parser(action)
@@ -346,10 +419,17 @@ def main():
             parser.add_argument('--ref', default='main')
         else:
             parser.add_argument('name')
+    ex = actions.add_parser('exec', help='выполнить команду через файловый мост')
+    ex.add_argument('--repo', default=argparse.SUPPRESS)
+    ex.add_argument('name')
+    ex.add_argument('--timeout', type=int, default=600)
+    ex.add_argument('command', nargs=argparse.REMAINDER)
     a = ap.parse_args()
     if a.cmd == 'codespace':
-        if a.action == 'create' and not a.repo:
-            ap.error('codespace create требует --repo')
+        if a.action in ('create', 'exec') and not a.repo:
+            ap.error(f'codespace {a.action} требует --repo')
+        if a.action == 'exec':
+            return cmd_codespace_exec(a, a.repo)
         return cmd_codespace(a, a.repo)
     slug = repo_slug(a.repo)
     {"create": cmd_create, "comments": cmd_comments, "pr-update": cmd_update, "list": cmd_list, "show": cmd_show, "branch": cmd_branch, "push": cmd_push,

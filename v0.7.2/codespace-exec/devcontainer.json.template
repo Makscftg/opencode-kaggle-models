@@ -1,0 +1,9 @@
+{
+  "name": "codespace-exec",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
+  "postCreateCommand": "nohup python3 .devcontainer/exec_handler.py > /tmp/exec_handler.log 2>&1 &"
+}
